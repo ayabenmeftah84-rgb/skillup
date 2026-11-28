@@ -130,7 +130,7 @@ flowchart TB
     class H,R,D,F,V,AS,C page
     class UF,UT,UL,LS state
     class API,G,O ext
-```*
+```
 ### Flux de l'assistant IA
 
 ```mermaid
