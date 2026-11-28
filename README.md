@@ -130,6 +130,53 @@ flowchart TB
     class H,R,D,F,V,AS,C page
     class UF,UT,UL,LS state
     class API,G,O ext
+```*
+### Flux de l'assistant IA
+
+```mermaid
+sequenceDiagram
+    actor E as Étudiant
+    participant AS as Assistant.jsx
+    participant API as api.js
+    participant G as Google Gemini
+
+    E->>AS: Écrit une question
+    AS->>API: Envoie le prompt
+    API->>G: Requête vers Gemini
+    G-->>API: Réponse générée
+    API-->>AS: Texte de la réponse
+    AS-->>E: Affiche la réponse
+```
+### Recherche d'une ressource et ajout aux favoris
+
+```mermaid
+sequenceDiagram
+    actor E as Étudiant
+    participant R as Resources.jsx
+    participant API as api.js
+    participant O as Open Library
+    participant UF as useFavorites.js
+    participant LS as localStorage
+
+    E->>R: Tape une recherche
+    R->>API: Recherche de ressources
+    API->>O: Requête catalogue
+    O-->>API: Liste de livres
+    API-->>R: Résultats
+    R-->>E: Affiche les ResourceCard
+    E->>R: Clique sur le cœur
+    R->>UF: Ajoute aux favoris
+    UF->>LS: Sauvegarde
+```
+### Cycle de vie d'une tâche
+
+```mermaid
+stateDiagram-v2
+    [*] --> AFaire : Création
+    AFaire --> Terminee : Marquer comme faite
+    Terminee --> AFaire : Décocher
+    AFaire --> [*] : Suppression
+    Terminee --> [*] : Suppression
 ```
 
 ## Auteurs
