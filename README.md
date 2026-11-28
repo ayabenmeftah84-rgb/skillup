@@ -75,6 +75,62 @@ listes avec `key` · hook personnalisé · React Router (`NavLink`, `useParams`)
 
 ### Assistant IA
 ![Assistant IA](docs/api7.png)
+```mermaid
+flowchart TB
+    S((Étudiant)) -->|ouvre l'app| M["main.jsx"]
+
+    subgraph Shell["App shell"]
+        M --> A["App.jsx<br/>(routeur)"]
+        A --> N["Navbar.jsx"]
+    end
+
+    subgraph Pages["Learning features"]
+        H["Home.jsx"]
+        R["Resources.jsx"]
+        D["ResourceDetail.jsx"]
+        F["Favorites.jsx"]
+        V["Revisions.jsx"]
+        AS["Assistant.jsx"]
+        C["ResourceCard.jsx"]
+    end
+
+    subgraph State["User state"]
+        UF["useFavorites.js"]
+        UT["useTasks.js"]
+        UL["useLocalStorage.js"]
+        LS[("localStorage")]
+    end
+
+    subgraph Ext["Services externes"]
+        API["api.js"]
+        G["Google Gemini"]
+        O["Open Library"]
+    end
+
+    A -->|routes| H & R & D & F & V & AS
+    R --> C
+    F --> C
+
+    A -->|utilise| UF & UT
+    UF -->|persiste| UL
+    UT -->|persiste| UL
+    UL -->|lit / écrit| LS
+
+    R -->|recherche| API
+    D -->|charge| API
+    AS -->|question| API
+    API -->|prompts| G
+    API -->|catalogue| O
+
+    classDef shell fill:#dbeafe,stroke:#2563eb,color:#1e1b4b
+    classDef page fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef state fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef ext fill:#ffe4e6,stroke:#e11d48,color:#881337
+    class M,A,N shell
+    class H,R,D,F,V,AS,C page
+    class UF,UT,UL,LS state
+    class API,G,O ext
+```
 
 ## Auteurs
 
