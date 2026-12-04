@@ -1,6 +1,4 @@
-// ============================================================
-// Open Library : catalogue de ressources (aucune clé nécessaire)
-// ============================================================
+
 const OL = 'https://openlibrary.org';
 
 export async function searchBooks(q, subject) {
@@ -116,7 +114,7 @@ export async function askAI(question) {
   for (const model of [...new Set(MODELS)]) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        return await callModel(model, key);
+        return await callModel(model, key, question);
       } catch (e) {
         if (e.status === 429) {
           // Trop de requêtes, on attend un peu avant de réessayer
