@@ -1,4 +1,6 @@
-
+// ============================================================
+// Open Library : catalogue de ressources (aucune clé nécessaire)
+// ============================================================
 const OL = 'https://openlibrary.org';
 
 export async function searchBooks(q, subject) {
@@ -51,28 +53,32 @@ const MODELS = [
   'gemini-flash-lite-latest', // modèle de secours, plus léger
 ];
 
+// Erreurs temporaires : on réessaie, puis on passe au modèle de secours
+const RETRYABLE = [429, 500, 502, 503, 504];
+
+const SYSTEM_PROMPT =
+  "Tu es SkillUp AI, un assistant pédagogique pour étudiants en informatique. " +
+  "Réponds toujours en français, de façon claire et structurée, avec des exemples simples. " +
+  "Utilise du Markdown : listes, **gras**, et blocs de code ```langage pour le code. " +
+  "Réponds à toute question posée.";
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function callModel(model, key, question) {
+// messages = [{ role: 'user' | 'model', text: '...' }, ...]
+async function callModel(model, key, messages) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), 30000);
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         signal: controller.signal,
         body: JSON.stringify({
-          systemInstruction: {
-            parts: [
-              {
-                text: 'Tu es un assistant pédagogique pour étudiants en informatique. Réponds toujours en français, clairement, avec des exemples simples. Réponds à toute question posée.',
-              },
-            ],
-          },
-          contents: [{ role: 'user', parts: [{ text: question }] }],
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: messages.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
         }),
       }
     );
@@ -80,26 +86,35 @@ async function callModel(model, key, question) {
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      const err = new Error(
-        data.error?.message || `Service IA indisponible (${res.status})`
-      );
+      const err = new Error(data.error?.message || `Service IA indisponible (${res.status})`);
       err.status = res.status;
       throw err;
     }
 
-    // On rassemble tous les morceaux de texte de la réponse
-    const text = (data.candidates?.[0]?.content?.parts || [])
+    const candidate = data.candidates?.[0];
+    const text = (candidate?.content?.parts || [])
       .filter((p) => p.text && !p.thought)
       .map((p) => p.text)
       .join('');
 
-    if (!text) throw new Error('Le modèle a renvoyé une réponse vide.');
+    if (!text) {
+      const reason = data.promptFeedback?.blockReason || candidate?.finishReason;
+      throw new Error(
+        reason
+          ? `Le modèle n'a pas pu répondre (${reason}). Reformule ta question.`
+          : 'Le modèle a renvoyé une réponse vide.'
+      );
+    }
     return text;
   } catch (e) {
     if (e.name === 'AbortError') {
-      const err = new Error('Délai dépassé.');
+      const err = new Error('Délai dépassé, réessaie.');
       err.status = 503;
       throw err;
+    }
+    if (e instanceof TypeError) {
+      // fetch() échoue : pas de réseau, clé bloquée, extension qui bloque…
+      throw new Error('Connexion impossible à Gemini. Vérifie ta connexion internet.');
     }
     throw e;
   } finally {
@@ -107,24 +122,21 @@ async function callModel(model, key, question) {
   }
 }
 
-export async function askAI(question) {
-  const key = import.meta.env.VITE_AI_API_KEY;
-  if (!key) throw new Error('Clé API manquante (.env.local)');
+export async function askAI(messages) {
+  const key = (import.meta.env.VITE_AI_API_KEY || '').trim();
+  if (!key) throw new Error('Clé API manquante : ajoute VITE_AI_API_KEY dans .env.local puis relance npm run dev.');
 
+  let lastError;
   for (const model of [...new Set(MODELS)]) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        return await callModel(model, key, question);
+        return await callModel(model, key, messages);
       } catch (e) {
-        if (e.status === 429) {
-          // Trop de requêtes, on attend un peu avant de réessayer
-          await wait(1000 * (attempt + 1));
-        } else {
-          throw e;
-        }
+        lastError = e;
+        if (!RETRYABLE.includes(e.status)) throw e; // clé invalide, requête incorrecte… inutile de réessayer
+        await wait(800 * (attempt + 1));
       }
     }
   }
-
-  throw new Error('Tous les modèles ont échoué.');
+  throw lastError || new Error('Tous les modèles ont échoué.');
 }
